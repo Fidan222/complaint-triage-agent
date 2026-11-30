@@ -67,10 +67,17 @@ RISK_RULES = {
     ],
     "elderly": [r"elderly", r"senior", r"retired", r"my mother", r"my father",
                 r"grandmother", r"grandfather", r"dementia"],
-    "legal threat": [r"\blawyer", r"\battorney", r"\blawsuit", r"\bsue\b", r"\bcourt\b",
+    # "court judgment" is ignored: customers often write "I have no court judgment".
+    "legal threat": [r"\blawyer", r"\battorney", r"\blawsuit", r"\bsue\b", r"\bcourt\b(?!\s+judg)",
                      r"legal action", r"\bcfpb\b", r"\bregulator"],
 }
-LARGE_MONEY = 1000  # dollar amounts at or above this count as "large money"
+LARGE_MONEY = 1000  # dollar amounts at or above this count as "large money"...
+# ...but only when a word about losing or being charged money is close to the amount.
+LOSS_WORDS = re.compile(
+    r"stole|stolen|scam|\blost\b|\bloss\b|charged|withdr[ae]w|taken|\btook\b|drained|"
+    r"missing|fraudulent|unauthori[sz]ed|debited|deducted|overdraft|refund"
+)
+LOSS_WINDOW = 80  # characters to look at on each side of the amount
 
 
 def check_bank_rules(text):
@@ -81,10 +88,14 @@ def check_bank_rules(text):
         if any(re.search(p, lower) for p in patterns):
             flags.append(name)
 
-    # Look for dollar amounts like $5,000 or $1200.50.
-    amounts = re.findall(r"\$\s?(\d[\d,]*)", text)
-    if any(int(a.replace(",", "") or 0) >= LARGE_MONEY for a in amounts):
-        flags.append("large money")
+    # Look for dollar amounts like $5,000 or $1200.50 with a loss word nearby.
+    for m in re.finditer(r"\$\s?(\d[\d,]*)", text):
+        if int(m.group(1).replace(",", "") or 0) < LARGE_MONEY:
+            continue
+        nearby = lower[max(0, m.start() - LOSS_WINDOW): m.end() + LOSS_WINDOW]
+        if LOSS_WORDS.search(nearby):
+            flags.append("large money")
+            break
 
     return {"flags": flags, "risk_level": "high" if flags else "low"}
 

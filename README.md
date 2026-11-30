@@ -25,9 +25,11 @@ If the agent crashes, runs out of steps, or gives an unreadable answer, the resu
 
 Product accuracy on the first 20 complaints of the dataset: **19/20 (95%)**. The first version, a single Claude call with no tools, scored 18/20.
 
-- 7 of 20 complaints were sent to a human (it was 12 before the fraud rule was tightened; accuracy did not change). The `fraud` rule now needs a sign of real loss (scam, stolen, hacked, unauthorized charge) instead of the bare words "fraud" or "identity theft", which credit-report complaints use as a topic.
+- Complaints 0-19: 7 of 20 were sent to a human (it was 12 before the fraud rule was tightened). This was measured before the last rule change below, so it is out of date; the rules now flag 3 of these 20.
+- Complaints 20-39 (not used while tuning the rules): **19/20 (95%)** correct, and 6 of 20 sent to a human.
+- The risk rules were tightened step by step: `fraud` needs a sign of real loss (scam, stolen, hacked, unauthorized charge) instead of the bare words "fraud" or "identity theft"; "court judgment" is ignored; and "large money" (amounts of $1,000 or more) only counts when a loss word like "stole", "charged" or "lost" is close to the amount.
 - 20 complaints is a small sample. Treat the number as a rough guide, not a precise measure.
-- Run it yourself: `python eval.py` (all 20, saves `eval_results.json`) or `python eval.py 5` (only 5, not saved).
+- Run it yourself: `python eval.py` (all 20, saves `eval_results.json`) or `python eval.py 5` (only the first 5, not saved). `python eval.py 20 20` scores complaints 20 to 39 (count first, then start).
 
 ## Run it
 
@@ -69,6 +71,6 @@ python eval.py           # measure accuracy on 20 complaints
 
 ## Known limits
 
-- Risk rules are simple patterns, so they still flag some harmless complaints (for example any dollar amount over $1,000 counts as "large money", even a loan approval) and can miss unusual wording.
+- Risk rules are simple patterns, so they still flag some harmless complaints (for example the word "scam" used loosely) and can miss unusual wording. The agent can also choose to send a complaint to a human by itself.
 - The dataset labels are inconsistent (for example "Credit card" vs "Credit card or prepaid card"), so `eval.py` merges the old names into the new ones.
 - Similar-complaint search only covers a sample of 3,000 complaints.
