@@ -1,5 +1,6 @@
 import html
 import json
+import os
 import time
 import anthropic
 import streamlit as st
@@ -11,7 +12,7 @@ from style import apply_style, badge
 st.set_page_config(page_title="Complaint Triage Agent", page_icon="🏦", layout="centered")
 apply_style()
 
-with open("demo_results.json") as f:
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo_results.json")) as f:
     DEMO = json.load(f)
 
 TOOL_INFO = {

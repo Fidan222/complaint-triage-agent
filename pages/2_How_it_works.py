@@ -57,7 +57,8 @@ st.markdown(
 )
 
 st.subheader("Accuracy")
-results_file = os.environ.get("EVAL_RESULTS_PATH", "eval_results.json")
+project_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+results_file = os.environ.get("EVAL_RESULTS_PATH", os.path.join(project_dir, "eval_results.json"))
 try:
     with open(results_file) as f:
         r = json.load(f)

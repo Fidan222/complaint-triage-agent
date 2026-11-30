@@ -1,24 +1,35 @@
 """A tiny review queue saved in a JSON file. Complaints sent to a human are stored here."""
 import json
 import os
+import shutil
 import uuid
 from datetime import datetime
 
+# The file sits next to this code, whatever folder the app is started from.
 # The path can be changed with an environment variable (used by tests).
-PATH = os.environ.get("REVIEW_QUEUE_PATH", "review_queue.json")
+PATH = os.environ.get(
+    "REVIEW_QUEUE_PATH",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "review_queue.json"),
+)
 
 
 def _load():
     try:
         with open(PATH) as f:
             return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
+    except FileNotFoundError:
+        return []
+    except json.JSONDecodeError:
+        shutil.copy(PATH, PATH + ".corrupt")  # keep the broken file so nothing is lost
         return []
 
 
 def _save(items):
-    with open(PATH, "w") as f:
+    # Write to a temporary file first, then swap it in, so a crash can't leave half a file.
+    tmp = PATH + ".tmp"
+    with open(tmp, "w") as f:
         json.dump(items, f, indent=2)
+    os.replace(tmp, PATH)
 
 
 def add_item(complaint, result):

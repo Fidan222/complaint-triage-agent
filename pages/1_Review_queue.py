@@ -1,4 +1,3 @@
-import html
 import streamlit as st
 from review_queue import get_items, update_item
 from style import apply_style, badge
@@ -47,4 +46,4 @@ if done:
         for item in done:
             icon = "✅" if item["status"] == "approved" else "🚫"
             st.markdown(f"{icon} **{item['status']}** · `{item['id']}` · {item['result']['product']}")
-            st.caption(html.escape(item["draft"][:200]))
+            st.caption(item["draft"][:200])

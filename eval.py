@@ -5,7 +5,10 @@ from datetime import date
 from agent import run_agent
 from tools import TEXTS, PRODUCTS
 
-RESULTS_FILE = os.environ.get("EVAL_RESULTS_PATH", "eval_results.json")
+RESULTS_FILE = os.environ.get(
+    "EVAL_RESULTS_PATH",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "eval_results.json"),
+)
 
 RENAME = {
     "Credit card": "Credit card or prepaid card",
@@ -16,6 +19,8 @@ RENAME = {
 
 # Usage: python eval.py [number of complaints]   (default 20)
 total = int(sys.argv[1]) if len(sys.argv) > 1 else 20
+if total < 1:
+    sys.exit("Give a number of complaints of at least 1.")
 
 correct = 0
 sent_to_human = 0
