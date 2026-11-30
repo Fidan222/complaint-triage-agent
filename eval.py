@@ -1,4 +1,6 @@
-from triage import ds, classify
+import sys
+from agent import run_agent
+from tools import TEXTS, PRODUCTS
 
 RENAME = {
     "Credit card": "Credit card or prepaid card",
@@ -7,18 +9,26 @@ RENAME = {
     "Credit reporting or other personal consumer reports": "Credit reporting, credit repair services, or other personal consumer reports",
 }
 
+# Usage: python eval.py [number of complaints]   (default 20)
+total = int(sys.argv[1]) if len(sys.argv) > 1 else 20
+
 correct = 0
-total = 20
+sent_to_human = 0
 
 for i in range(total):
-    complaint = ds[i]["Consumer_complaint_narrative"]
-    guess = classify(complaint)["product"]
-    answer = ds[i]["Product"]
-    guess = RENAME.get(guess, guess)
-    answer = RENAME.get(answer, answer)
+    try:
+        result = run_agent(TEXTS[i], on_step=lambda event: None)  # silent: no step printing
+    except Exception as e:
+        print(f"#{i} ERROR  {e}")
+        continue
+
+    guess = RENAME.get(result["product"], result["product"])
+    answer = RENAME.get(PRODUCTS[i], PRODUCTS[i])
+    sent_to_human += result["needs_human"]
     if guess == answer:
         correct += 1
     else:
         print(f"#{i} WRONG  guessed: {guess}  |  correct: {answer}")
 
-print(f"\nScore: {correct}/{total}")
+print(f"\nScore: {correct}/{total} ({correct / total:.0%})")
+print(f"Sent to human: {sent_to_human}/{total}")
