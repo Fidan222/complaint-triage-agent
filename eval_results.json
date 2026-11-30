@@ -1,6 +1,15 @@
 {
   "correct": 19,
   "total": 20,
-  "sent_to_human": 7,
+  "start": 20,
+  "sent_to_human": 6,
+  "sent_details": [
+    {"id": 21, "flags": []},
+    {"id": 25, "flags": []},
+    {"id": 29, "flags": ["legal threat"]},
+    {"id": 35, "flags": []},
+    {"id": 36, "flags": ["fraud", "large money"]},
+    {"id": 38, "flags": ["legal threat"]}
+  ],
   "date": "2026-11-29"
 }

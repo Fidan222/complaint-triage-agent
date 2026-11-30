@@ -69,9 +69,22 @@ if r:
     col1, col2 = st.columns(2)
     col1.metric("Product accuracy", f"{r['correct']}/{r['total']}", f"{r['correct'] / r['total']:.0%}", delta_color="off")
     col2.metric("Sent to a human", f"{r['sent_to_human']}/{r['total']}")
+    first = r.get("start", 0)
     st.caption(
-        f"Measured on the first {r['total']} complaints of the dataset ({r['date']}). "
-        "This is a small sample, so treat the number as a rough guide."
+        f"Measured on complaints {first} to {first + r['total'] - 1} of the dataset ({r['date']}). "
+        "These were not used while tuning the prompt and the rules, so the score is fairer. "
+        "It is still a small sample, so treat the number as a rough guide."
     )
+
+    details = r.get("sent_details", [])
+    if details:
+        by_rules = [d for d in details if d["flags"]]
+        by_agent = [d for d in details if not d["flags"]]
+        rule_text = ", ".join(f"#{d['id']} ({' + '.join(d['flags'])})" for d in by_rules)
+        agent_text = ", ".join(f"#{d['id']}" for d in by_agent)
+        st.markdown(
+            f"**Why {len(details)} were sent to a human:** {len(by_rules)} were flagged by the risk rules "
+            f"({rule_text}), and {len(by_agent)} were the agent's own choice with no rule flag ({agent_text})."
+        )
 else:
     st.info("No accuracy result yet. Run `python eval.py` to measure it.")

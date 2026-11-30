@@ -23,13 +23,19 @@ If the agent crashes, runs out of steps, or gives an unreadable answer, the resu
 
 ## Accuracy
 
-Product accuracy on the first 20 complaints of the dataset: **19/20 (95%)**. The first version, a single Claude call with no tools, scored 18/20.
+**Product accuracy: 19/20 (95%)**, tested on complaints 20-39 of the dataset. These complaints were not used while tuning the prompt or the risk rules, so this is the fairest number. The one wrong answer was #34: the agent said credit reporting, the label is credit card.
 
-- Complaints 0-19: 7 of 20 were sent to a human (it was 12 before the fraud rule was tightened). This was measured before the last rule change below, so it is out of date; the rules now flag 3 of these 20.
-- Complaints 20-39 (not used while tuning the rules): **19/20 (95%)** correct, and 6 of 20 sent to a human.
+**Sent to a human: 6 of 20** (#21, 25, 29, 35, 36, 38). Why:
+- 3 were flagged by the risk rules: #29 and #38 (legal-threat wording) and #36 (five unauthorized transfers, $23,000 taken from a business account: fraud + large money).
+- 3 were the agent's own choice, with no rule flag: #21 (suspects a fraudulent balance), #35 (mentions a police report) and #25 (a second written credit-report request, which is borderline).
+- Some of these are borderline calls, so 6 may be more than needed.
+
+Other numbers:
+- Complaints 0-19 were used while tuning. The agent scored 19/20 there too, and the first version (a single Claude call, no tools) scored 18/20. On those complaints, the number sent to a human fell from 12 to 7 after the `fraud` rule was tightened, and the rules now flag only 3 of them.
+- 20 complaints is a small sample. Treat the numbers as a rough guide, not a precise measure.
 - The risk rules were tightened step by step: `fraud` needs a sign of real loss (scam, stolen, hacked, unauthorized charge) instead of the bare words "fraud" or "identity theft"; "court judgment" is ignored; and "large money" (amounts of $1,000 or more) only counts when a loss word like "stole", "charged" or "lost" is close to the amount.
-- 20 complaints is a small sample. Treat the number as a rough guide, not a precise measure.
-- Run it yourself: `python eval.py` (all 20, saves `eval_results.json`) or `python eval.py 5` (only the first 5, not saved). `python eval.py 20 20` scores complaints 20 to 39 (count first, then start).
+
+Reproduce it: `python eval.py` scores complaints 20-39 and saves `eval_results.json` (the How it works page reads that file). Runs with numbers are not saved: `python eval.py 5` scores the first 5 complaints, and `python eval.py 20 0` scores 20 complaints starting at #0.
 
 ## Run it
 
@@ -47,7 +53,7 @@ Then:
 ```bash
 streamlit run app.py     # the website
 python agent.py          # run the agent on one complaint in the terminal
-python eval.py           # measure accuracy on 20 complaints
+python eval.py           # measure accuracy (complaints 20-39)
 ```
 
 ## The website
