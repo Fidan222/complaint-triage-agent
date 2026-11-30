@@ -175,10 +175,14 @@ if clicked:
     if not live:
         # Replay the saved run, with a short pause so it feels live.
         saved = DEMO[choice]
+        queued = saved["result"]["needs_human"]
+        if queued:
+            # Add it right away, before the replay, so it is in the queue even if you leave early.
+            add_item(saved["complaint"], saved["result"])
         for event in saved["steps"]:
             time.sleep(0.5)
             draw_step(event)
-        show_final(saved["result"], queued=False)
+        show_final(saved["result"], queued=queued)
     elif (reason := limits.reserve_run()):
         st.warning(limits.message(reason))  # a limit was reached since the page loaded
     else:

@@ -11,7 +11,11 @@ def _items():
 
 
 def add_item(complaint, result):
-    """Add a complaint to this session's queue as 'pending'. Returns the new item."""
+    """Add a complaint to this session's queue as 'pending'. Returns the new item.
+    If the same complaint is already waiting, it is not added a second time."""
+    for existing in _items():
+        if existing["status"] == "pending" and existing["complaint"] == complaint:
+            return existing
     item = {
         "id": uuid.uuid4().hex[:8],
         "created": datetime.now().isoformat(timespec="seconds"),
