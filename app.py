@@ -5,6 +5,7 @@ import re
 import time
 import anthropic
 import streamlit as st
+import limits
 from agent import run_agent
 from examples import EXAMPLES
 from review_queue import add_item
@@ -123,14 +124,21 @@ def show_final(result, queued):
 st.title("🏦 Complaint Triage Agent")
 st.caption("Sorts bank complaints by product and urgency, and sends risky ones to a human.")
 
-with st.expander("Run live with your own Anthropic API key (optional)"):
-    api_key = st.text_input("Anthropic API key", type="password", placeholder="sk-ant-...")
-    st.caption(
-        "Your key is used only for your own requests in this session. It is never saved or logged. "
-        "Without a key, the app replays saved demo results and makes no API calls."
-    )
-api_key = api_key.strip()
-live = bool(api_key)
+def get_api_key():
+    """The app owner's key from Streamlit secrets, or None if it is not set up.
+    It is only passed to the API client. It is never shown on the page."""
+    try:
+        return st.secrets["ANTHROPIC_API_KEY"] or None
+    except Exception:  # no secrets file, or no such secret
+        return None
+
+
+api_key = get_api_key()
+if api_key:
+    live = st.toggle("Live mode: run the real agent on any complaint", value=False)
+else:
+    live = False
+    st.caption("Live mode is not set up on this server, so only demo mode is available.")
 
 if not live:
     st.info("Demo mode: showing saved results. No API calls are made.")
@@ -139,11 +147,26 @@ if not live:
                              disabled=True, key=f"demo_{choice}")
     clicked = st.button("Show result", type="primary")
 else:
-    st.success("Live mode: complaints are triaged with your API key.")
+    st.success("Live mode: the agent runs for real. Do not paste personal information: "
+               "the complaint is sent to Anthropic.")
+    limit_box = st.empty()
+
+    def show_limit_status():
+        """Show the runs left, or a friendly message if a limit is reached. Returns the reason."""
+        reason = limits.blocked_reason()
+        with limit_box.container():
+            if reason:
+                st.warning(limits.message(reason))
+            else:
+                st.caption(f"Live runs left in this session: {limits.session_runs_left()} of {limits.SESSION_LIMIT}.")
+        return reason
+
+    limit_reason = show_limit_status()
     choice = st.selectbox("Pick an example", ["(write my own)"] + list(EXAMPLES))
     complaint = st.text_area("Or paste a complaint", value=EXAMPLES.get(choice, ""),
-                             height=150, key=f"live_{choice}")
-    clicked = st.button("Triage complaint", type="primary", disabled=not complaint.strip())
+                             height=150, max_chars=4000, key=f"live_{choice}")
+    clicked = st.button("Triage complaint", type="primary",
+                        disabled=not complaint.strip() or bool(limit_reason))
 
 if clicked:
     st.subheader("Agent steps")
@@ -156,16 +179,18 @@ if clicked:
             time.sleep(0.5)
             draw_step(event)
         show_final(saved["result"], queued=False)
+    elif (reason := limits.reserve_run()):
+        st.warning(limits.message(reason))  # a limit was reached since the page loaded
     else:
         try:
-            client = anthropic.Anthropic(api_key=api_key)  # the visitor's key, never the one in .env
+            client = anthropic.Anthropic(api_key=api_key)  # the key from Streamlit secrets
             with st.spinner("Agent is working..."):
                 result = run_agent(complaint, on_step=draw_step, client=client)
-        except anthropic.AuthenticationError:
-            st.error("The API key was not accepted. Check it and try again.")
-        except anthropic.APIError as e:
-            st.error(f"The API returned an error ({type(e).__name__}). Try again.")
+        except anthropic.APIError:
+            limits.release_run()  # the run did not work, so it does not count
+            st.error("Live mode is not working right now. Please try again later, or use demo mode.")
         else:
             if result["needs_human"]:
                 add_item(complaint, result)
             show_final(result, queued=result["needs_human"])
+        show_limit_status()  # update "runs left" now that this run is counted

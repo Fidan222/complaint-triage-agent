@@ -58,8 +58,15 @@ python eval.py           # measure accuracy (complaints 20-39)
 
 ## The website
 
+To turn on live mode, set the secret `ANTHROPIC_API_KEY`:
+- **On Streamlit Community Cloud:** app settings -> Secrets -> `ANTHROPIC_API_KEY = "your-key-here"`.
+- **On your computer:** create `.streamlit/secrets.toml` with the same line. It is in `.gitignore`; never commit it.
+
 - **Demo mode (default):** replays 4 saved example runs from `demo_results.json`. No API calls.
-- **Live mode:** open "Run live with your own Anthropic API key" and paste a key. Complaints are then triaged with *that* key. The app never uses the key from `.env`, and never saves the visitor's key.
+- **Live mode:** a toggle on the main page. It runs the real agent on any complaint, using **the app owner's API key from Streamlit secrets**, so visitors need no key or code. The key is only passed to the API client and is never shown on the page. Live mode only appears when the secret is set; without it, the app is demo-only.
+  - Limits: **10 live runs per browser session** and **100 live runs per day for the whole app** (UTC). When a limit is reached, the page shows a friendly message and demo mode still works. The daily count is kept in `usage.json` (not committed). A run that fails because of an API error is not counted.
+  - The session limit is per browser session, so a visitor can get more by opening a new session. The daily limit is the real cost cap.
+  - Pasted complaints are sent to Anthropic with the owner's key, and the page tells visitors not to paste personal information. Input is limited to 4,000 characters.
 - **Review queue page:** complaints sent to a human. The queue is private to each browser session and is not saved on the server.
 - **How it works page:** diagram and the accuracy above.
 
@@ -71,6 +78,7 @@ python eval.py           # measure accuracy (complaints 20-39)
 | `tools.py` | The 4 tools |
 | `app.py`, `pages/`, `style.py` | The Streamlit website |
 | `review_queue.py` | Per-session review queue |
+| `limits.py` | Live-run limits (per session and per day) |
 | `eval.py` | Accuracy test |
 | `build_embeddings.py` | Makes `embeddings.npz` (run once) |
 | `make_demo.py` | Makes `demo_results.json` (run once) |

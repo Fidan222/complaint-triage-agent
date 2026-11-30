@@ -3,3 +3,5 @@ venv/
 __pycache__/
 .claude/settings.local.json
 venv312/
+.streamlit/secrets.toml
+usage.json*
