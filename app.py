@@ -2,6 +2,8 @@ import html
 import json
 import streamlit as st
 from agent import run_agent
+from review_queue import add_item
+from style import apply_style, badge
 
 st.set_page_config(page_title="Complaint Triage Agent", page_icon="🏦", layout="centered")
 
@@ -35,27 +37,7 @@ TOOL_INFO = {
     "draft_reply": ("✉️", "Drafting a reply to the customer"),
 }
 
-URGENCY_COLORS = {"high": "#ef4444", "medium": "#eab308", "low": "#22c55e"}
-
-st.markdown(
-    """
-<style>
-.card {background:#131a2a; border:1px solid #243049; border-left:4px solid #6366f1;
-       border-radius:10px; padding:14px 16px; margin:10px 0;}
-.card h4 {margin:0 0 4px 0; font-size:1rem;}
-.card .why {color:#9ca3af; font-size:.9rem; margin-bottom:6px;}
-.card pre {background:#0b0f19; border-radius:6px; padding:8px; font-size:.8rem;
-           white-space:pre-wrap; word-break:break-word; margin:6px 0 0 0;}
-.badge {display:inline-block; padding:4px 14px; border-radius:999px; font-weight:700;
-        color:#0b0f19; text-transform:uppercase; font-size:.85rem; letter-spacing:.04em;}
-.human {background:linear-gradient(90deg,#7f1d1d,#b91c1c); color:#fff; text-align:center;
-        font-size:1.6rem; font-weight:800; padding:18px; border-radius:12px; margin:14px 0;
-        border:2px solid #fca5a5;}
-.label {color:#9ca3af; font-size:.8rem; text-transform:uppercase; letter-spacing:.06em;}
-</style>
-""",
-    unsafe_allow_html=True,
-)
+apply_style()
 
 st.title("🏦 Complaint Triage Agent")
 st.caption("Sorts bank complaints by product and urgency, and sends risky ones to a human.")
@@ -90,20 +72,17 @@ if st.button("Triage complaint", type="primary", disabled=not complaint.strip())
 
     st.subheader("Final answer")
     if result["needs_human"]:
+        add_item(complaint, result)
         st.markdown('<div class="human">⚠️ SENT TO HUMAN</div>', unsafe_allow_html=True)
+        st.caption("Added to the Review queue page.")
 
     col1, col2 = st.columns(2)
     with col1:
         st.markdown('<div class="label">Product</div>', unsafe_allow_html=True)
         st.markdown(f"**{result['product']}**")
     with col2:
-        for label, key in (("Urgency", "urgency"), ("Risk level", "risk_level")):
-            color = URGENCY_COLORS[result[key]]
-            st.markdown(
-                f'<div class="label">{label}</div>'
-                f'<span class="badge" style="background:{color}">{result[key]}</span>',
-                unsafe_allow_html=True,
-            )
+        st.markdown(badge("Urgency", result["urgency"]), unsafe_allow_html=True)
+        st.markdown(badge("Risk level", result["risk_level"]), unsafe_allow_html=True)
 
     st.markdown('<div class="label">Reason</div>', unsafe_allow_html=True)
     st.write(result["reason"])
