@@ -2,7 +2,6 @@ import streamlit as st
 from review_queue import get_items, update_item
 from style import apply_style, badge
 
-st.set_page_config(page_title="Review queue", page_icon="📋", layout="centered")
 apply_style()
 
 st.title("📋 Review queue")

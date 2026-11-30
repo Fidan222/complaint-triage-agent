@@ -3,7 +3,6 @@ import os
 import streamlit as st
 from style import apply_style
 
-st.set_page_config(page_title="How it works", page_icon="🧭", layout="centered")
 apply_style()
 
 st.title("🧭 How it works")
