@@ -119,6 +119,16 @@ def print_step(event):
         print("Final answer:", json.dumps(event["result"], indent=2))
 
 
+def give_up(reason, on_step):
+    """Safe fallback when the agent can't finish: a human should look at the complaint."""
+    result = {
+        "product": "Unknown", "urgency": "high", "risk_level": "high",
+        "needs_human": True, "reason": reason, "draft_reply": "",
+    }
+    on_step({"type": "final", "result": result})
+    return result
+
+
 def run_agent(complaint, on_step=print_step, client=None):
     """Triage one complaint. Calls on_step() for every tool use and for the final answer.
     Pass a client to use a specific API key. Returns the final answer as a dict."""
@@ -139,8 +149,11 @@ def run_agent(complaint, on_step=print_step, client=None):
 
         # No tool request means Claude is done: the text is the JSON answer.
         if response.stop_reason != "tool_use":
-            text = next(b.text for b in response.content if b.type == "text")
-            result = json.loads(text)
+            try:
+                text = next(b.text for b in response.content if b.type == "text")
+                result = json.loads(text)
+            except (StopIteration, json.JSONDecodeError):
+                return give_up(f"Agent gave an unreadable answer (stop reason: {response.stop_reason}).", on_step)
             on_step({"type": "final", "result": result})
             return result
 
@@ -152,7 +165,15 @@ def run_agent(complaint, on_step=print_step, client=None):
         for block in response.content:
             if block.type != "tool_use":
                 continue
-            output = TOOL_FUNCTIONS[block.name](**block.input)
+            # If a tool fails, tell Claude about the error instead of crashing.
+            try:
+                if block.name not in TOOL_FUNCTIONS:
+                    raise ValueError(f"Unknown tool: {block.name}")
+                output = TOOL_FUNCTIONS[block.name](**block.input)
+                is_error = False
+            except Exception as e:
+                output = {"error": f"{type(e).__name__}: {e}"}
+                is_error = True
             on_step({
                 "type": "tool", "step": step, "name": block.name,
                 "input": block.input, "why": why, "result": output,
@@ -161,20 +182,13 @@ def run_agent(complaint, on_step=print_step, client=None):
                 "type": "tool_result",
                 "tool_use_id": block.id,
                 "content": json.dumps(output),
+                "is_error": is_error,
             })
 
         # Send the tool results back to Claude for the next step.
         messages.append({"role": "user", "content": tool_results})
 
-    # Safe fallback: if the agent never finished, a human should look at it.
-    result = {
-        "product": PRODUCT_LIST[0], "urgency": "high", "risk_level": "high",
-        "needs_human": True,
-        "reason": f"Agent did not finish within {MAX_STEPS} steps.",
-        "draft_reply": "",
-    }
-    on_step({"type": "final", "result": result})
-    return result
+    return give_up(f"Agent did not finish within {MAX_STEPS} steps.", on_step)
 
 
 if __name__ == "__main__":

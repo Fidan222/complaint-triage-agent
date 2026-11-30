@@ -35,6 +35,8 @@ def _saved_index():
 
 def find_similar_complaints(text):
     """Return the 3 saved complaints whose meaning is closest to `text`."""
+    if not text or not text.strip():
+        return []  # nothing to compare (an empty text would give a broken vector)
     vectors, indices = _saved_index()
     scores = vectors @ embed([text])[0]  # cosine similarity, because all vectors are normalized
 
