@@ -55,11 +55,20 @@ def find_similar_complaints(text):
     return results
 
 
-# Words that make a complaint risky. If any match, the complaint is high risk.
+# Patterns that make a complaint risky. If any match, the complaint is high risk.
+# They are regular expressions. \b means "word edge", so "sue" does not match inside "issue".
 RISK_RULES = {
-    "fraud": ["fraud", "scam", "stole", "identity theft", "unauthorized", "hacked", "phishing"],
-    "elderly": ["elderly", "senior", "retired", "my mother", "my father", "grandmother", "grandfather", "dementia"],
-    "legal threat": ["lawyer", "attorney", "lawsuit", "sue ", "court", "legal action", "cfpb", "regulator"],
+    # Fraud means money was actually lost or taken. The bare words "fraud", "identity theft"
+    # and "unauthorized" are NOT enough: credit-report disputes use them as the topic.
+    "fraud": [
+        r"\bscam", r"\bstole", r"\bstolen", r"\bhack", r"\bphishing",
+        r"\bunauthori[sz]ed (?:transaction|charge|withdrawal|transfer|debit|purchase|payment)",
+        r"\bfraudulent (?:transaction|charge|withdrawal|transfer|debit|purchase|payment)",
+    ],
+    "elderly": [r"elderly", r"senior", r"retired", r"my mother", r"my father",
+                r"grandmother", r"grandfather", r"dementia"],
+    "legal threat": [r"\blawyer", r"\battorney", r"\blawsuit", r"\bsue\b", r"\bcourt\b",
+                     r"legal action", r"\bcfpb\b", r"\bregulator"],
 }
 LARGE_MONEY = 1000  # dollar amounts at or above this count as "large money"
 
@@ -68,8 +77,8 @@ def check_bank_rules(text):
     """Check a complaint against simple risk rules. Returns the flags and a risk level."""
     lower = text.lower()
     flags = []
-    for name, keywords in RISK_RULES.items():
-        if any(k in lower for k in keywords):
+    for name, patterns in RISK_RULES.items():
+        if any(re.search(p, lower) for p in patterns):
             flags.append(name)
 
     # Look for dollar amounts like $5,000 or $1200.50.

@@ -25,7 +25,7 @@ If the agent crashes, runs out of steps, or gives an unreadable answer, the resu
 
 Product accuracy on the first 20 complaints of the dataset: **19/20 (95%)**. The first version, a single Claude call with no tools, scored 18/20.
 
-- 12 of 20 complaints were sent to a human. That is a lot: the keyword rules are broad. For example, `fraud` matches words like "identity theft" that appear in ordinary credit-report complaints.
+- 7 of 20 complaints were sent to a human (it was 12 before the fraud rule was tightened; accuracy did not change). The `fraud` rule now needs a sign of real loss (scam, stolen, hacked, unauthorized charge) instead of the bare words "fraud" or "identity theft", which credit-report complaints use as a topic.
 - 20 complaints is a small sample. Treat the number as a rough guide, not a precise measure.
 - Run it yourself: `python eval.py` (all 20, saves `eval_results.json`) or `python eval.py 5` (only 5, not saved).
 
@@ -69,6 +69,6 @@ python eval.py           # measure accuracy on 20 complaints
 
 ## Known limits
 
-- Risk rules are simple keywords, so they flag too much and can miss unusual wording.
+- Risk rules are simple patterns, so they still flag some harmless complaints (for example any dollar amount over $1,000 counts as "large money", even a loan approval) and can miss unusual wording.
 - The dataset labels are inconsistent (for example "Credit card" vs "Credit card or prepaid card"), so `eval.py` merges the old names into the new ones.
 - Similar-complaint search only covers a sample of 3,000 complaints.
