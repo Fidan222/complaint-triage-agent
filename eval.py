@@ -31,16 +31,21 @@ Complaint:
         model="claude-haiku-5-5",
         max_tokens=1000,
         messages=[{"role": "user", "content": prompt}],
+        output_config={
+            "format": {
+                "type": "json_schema",
+                "schema": {
+                    "type": "object",
+                    "properties": {"product": {"type": "string", "enum": products}},
+                    "required": ["product"],
+                    "additionalProperties": False,
+                },
+            }
+        },
     )
 
     text = next(b.text for b in response.content if b.type == "text")
-    start = text.find("{")
-    end = text.rfind("}") + 1
-    try:
-        guess = json.loads(text[start:end])["product"]
-    except (json.JSONDecodeError, KeyError):
-        print(f"#{i} BAD REPLY: {text!r}")
-        continue
+    guess = json.loads(text)["product"]
     answer = ds[i]["Product"]
     guess = RENAME.get(guess, guess)
     answer = RENAME.get(answer, answer)
