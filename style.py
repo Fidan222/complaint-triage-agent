@@ -17,6 +17,13 @@ CSS = """
         font-size:1.6rem; font-weight:800; padding:18px; border-radius:12px; margin:14px 0;
         border:2px solid #fca5a5;}
 .label {color:#9ca3af; font-size:.8rem; text-transform:uppercase; letter-spacing:.06em;}
+.chip {display:inline-block; padding:2px 10px; margin:2px 6px 2px 0; border-radius:999px;
+       background:#312e81; color:#e0e7ff; font-size:.78rem; font-weight:600;}
+.muted {color:#9ca3af; font-size:.85rem;}
+.sim {background:#0b0f19; border:1px solid #243049; border-radius:8px; padding:8px 10px;
+      margin:6px 0; font-size:.88rem;}
+.reply {background:#131a2a; border:1px solid #243049; border-radius:10px; padding:14px 16px;
+        white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.5;}
 </style>
 """
 
