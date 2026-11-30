@@ -47,7 +47,7 @@ def show_final(result, queued):
     if result["needs_human"]:
         st.markdown('<div class="human">⚠️ SENT TO HUMAN</div>', unsafe_allow_html=True)
         if queued:
-            st.caption("Added to the Review queue page.")
+            st.caption("Added to your Review queue page (private to this session).")
 
     col1, col2 = st.columns(2)
     with col1:

@@ -7,6 +7,8 @@ apply_style()
 
 st.title("📋 Review queue")
 st.caption("Complaints the agent sent to a human. Check the draft reply, then approve, edit, or reject it.")
+st.caption("🔒 This queue is private to your browser session. Nothing is saved on the server, "
+           "and it is empty again if you refresh the page.")
 
 pending = get_items("pending")
 st.subheader(f"Waiting for review ({len(pending)})")
