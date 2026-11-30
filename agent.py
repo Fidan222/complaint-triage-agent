@@ -2,7 +2,7 @@ import json
 from dotenv import load_dotenv
 import anthropic
 from tools import (
-    find_similar_complaints, check_bank_rules, send_to_human, draft_reply,
+    find_similar_complaints, check_bank_rules, send_to_human, draft_reply, vet_draft,
     TEXTS, PRODUCTS,
 )
 
@@ -98,7 +98,7 @@ Steps:
 2. Always call check_bank_rules on the complaint.
 3. Call find_similar_complaints if the product is unclear.
 4. If the complaint is risky (rules say high risk, or you judge it risky), call send_to_human with a reason.
-5. Call draft_reply with a short, polite message for the customer.
+5. Call draft_reply with a short, polite message for the customer. NEVER ask the customer to send or reply with account numbers, card numbers, PINs, passwords, ID numbers, documents, or any other personal details. If more information is needed, tell them to call the number on the back of their card or visit a branch.
 6. Then give the final answer.
 
 Rules for the final answer:
@@ -134,6 +134,7 @@ def run_agent(complaint, on_step=print_step, client=None):
     Pass a client to use a specific API key. Returns the final answer as a dict."""
     client = client or get_client()
     messages = [{"role": "user", "content": f"Complaint:\n{complaint}"}]
+    last_draft = None  # the newest reply that the draft_reply tool accepted
 
     for step in range(1, MAX_STEPS + 1):
         response = client.messages.create(
@@ -154,6 +155,9 @@ def run_agent(complaint, on_step=print_step, client=None):
                 result = json.loads(text)
             except (StopIteration, json.JSONDecodeError):
                 return give_up(f"Agent gave an unreadable answer (stop reason: {response.stop_reason}).", on_step)
+            # The reply the customer sees is never the model's raw text: it is the reply the
+            # draft_reply tool checked, or (if the tool was not used) the text after the same check.
+            result["draft_reply"] = last_draft or vet_draft(result.get("draft_reply", ""))
             on_step({"type": "final", "result": result})
             return result
 
@@ -171,6 +175,8 @@ def run_agent(complaint, on_step=print_step, client=None):
                     raise ValueError(f"Unknown tool: {block.name}")
                 output = TOOL_FUNCTIONS[block.name](**block.input)
                 is_error = False
+                if block.name == "draft_reply":
+                    last_draft = output["draft"]
             except Exception as e:
                 output = {"error": f"{type(e).__name__}: {e}"}
                 is_error = True

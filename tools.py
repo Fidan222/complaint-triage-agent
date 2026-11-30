@@ -105,11 +105,76 @@ def send_to_human(reason):
     return {"status": "sent to human reviewer", "reason": reason}
 
 
+# --- Safe replies: we never ask customers to send personal details by reply ---
+
+SAFE_CONTACT_LINE = (
+    "For your security, please do not reply with account numbers or other personal details. "
+    "If you need to discuss your account, call the number on the back of your card or visit a branch."
+)
+SIGN_OFF = "Sincerely,\nCustomer Support Team"
+FALLBACK_BODY = (
+    "Thank you for contacting us. We have received your complaint and our team is reviewing it. "
+    "We will follow up with you about the outcome."
+)
+
+_SENSITIVE = (
+    r"(?:account (?:numbers?|details|information|info)|card (?:numbers?|details)|social security|\bssn\b"
+    r"|\bpin\b|password|passcode|security code|\bcvv\b|date of birth|\bdob\b"
+    r"|personal (?:details|information|info|data)|(?:bank|banking) details|routing number|log-?in"
+    r"|credentials|driver'?s licen[sc]e|identity documents?|\bid\b (?:numbers?|cards?|documents?)"
+    r"|documents?|statements?|records?|reports?)"
+)
+_ASK_VERB = r"(?:send|provide|share|reply with|respond with|e-?mail|give us|submit|upload|attach|forward|mail|tell us|let us know|confirm|verify)"
+# A request can come as "send us your account number" or as "your records ... please send them".
+_ASKS = re.compile(
+    rf"\b{_ASK_VERB}\b[^.!?\n]{{0,80}}?{_SENSITIVE}|{_SENSITIVE}[^.!?\n]{{0,160}}?\b{_ASK_VERB}\b",
+    re.IGNORECASE,
+)
+_NEGATION = re.compile(r"(?:do not|don't|never|not)\s+(?:\w+\s+){0,2}$", re.IGNORECASE)
+
+
+def asks_for_personal_details(text):
+    """True if a reply asks the customer to send account numbers, documents or other details."""
+    body = text.replace(SAFE_CONTACT_LINE, " ")  # our own safe line mentions these words
+    for m in _ASKS.finditer(body):
+        if _NEGATION.search(body[max(0, m.start() - 30): m.start()]):
+            continue  # "please do not send your PIN" is fine
+        return True
+    return False
+
+
+def make_draft(body):
+    """Greeting + message + the safe-contact line + sign-off."""
+    body = body.strip()
+    if SAFE_CONTACT_LINE not in body:
+        body += "\n\n" + SAFE_CONTACT_LINE
+    return f"Dear Customer,\n\n{body}\n\n{SIGN_OFF}"
+
+
 def draft_reply(text):
-    """Wrap the reply text Claude wrote with a standard greeting and sign-off."""
-    return {
-        "draft": f"Dear Customer,\n\n{text.strip()}\n\nSincerely,\nCustomer Support Team"
-    }
+    """Format a reply to the customer. Refuses text that asks for personal details."""
+    if asks_for_personal_details(text):
+        raise ValueError(
+            "This reply asks the customer to send account numbers, documents or personal details. "
+            "Do not ask for them. If more information is needed, tell the customer to call the "
+            "number on the back of their card or visit a branch. Then call draft_reply again."
+        )
+    return {"draft": make_draft(text)}
+
+
+def vet_draft(text):
+    """Last safeguard for the agent's final reply: replace an unsafe one, and make sure the
+    safe-contact line is there."""
+    if not text or not text.strip():
+        return ""
+    if asks_for_personal_details(text):
+        return make_draft(FALLBACK_BODY)
+    if SAFE_CONTACT_LINE in text:
+        return text
+    if SIGN_OFF.split("\n")[0] in text:  # put the line before "Sincerely,"
+        head, _, tail = text.rpartition("Sincerely,")
+        return f"{head.rstrip()}\n\n{SAFE_CONTACT_LINE}\n\nSincerely,{tail}"
+    return f"{text.rstrip()}\n\n{SAFE_CONTACT_LINE}"
 
 
 if __name__ == "__main__":

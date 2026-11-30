@@ -51,7 +51,7 @@ st.markdown(
 | `check_bank_rules` | Flags fraud, elderly customers, legal threats, and large amounts of money. Any flag means high risk. |
 | `find_similar_complaints` | Finds the 3 most similar past complaints using embeddings (meaning, not just matching words). |
 | `send_to_human` | Sends the complaint to the review queue. |
-| `draft_reply` | Formats a polite reply for the customer. |
+| `draft_reply` | Formats a polite reply. It never asks the customer to send account numbers or personal details by reply; it tells them to call the number on their card or visit a branch. |
 """
 )
 

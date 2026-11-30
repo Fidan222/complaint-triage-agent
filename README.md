@@ -17,9 +17,11 @@ It uses Claude (`claude-haiku-5-5`) with tools. For each complaint it returns JS
 | `check_bank_rules` | Keyword rules: fraud, elderly customer, legal threat, large money (≥ $1,000). Any flag = high risk. |
 | `find_similar_complaints` | Finds the 3 most similar past complaints with embeddings (`bge-small`, via fastembed). Searches 3,000 saved complaints in `embeddings.npz`. |
 | `send_to_human` | Sends the complaint to the review queue. |
-| `draft_reply` | Adds a greeting and sign-off to the reply Claude wrote. |
+| `draft_reply` | Formats the reply. It refuses text that asks the customer to send account numbers, documents or other personal details, and always adds a line telling them to call the number on their card or visit a branch. |
 
 If the agent crashes, runs out of steps, or gives an unreadable answer, the result is `needs_human = true`.
+
+Replies never ask customers to send personal details by reply. This is enforced in code, not only in the prompt: the `draft_reply` tool rejects such text, and the reply in the final answer is always the one the tool accepted (or a safe fallback if the tool was not used).
 
 ## Accuracy
 
