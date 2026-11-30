@@ -7,7 +7,11 @@ from tools import (
 )
 
 load_dotenv()
-client = anthropic.Anthropic()
+
+
+def get_client():
+    """Default client, using the key from .env. For local scripts only, never the public app."""
+    return anthropic.Anthropic()
 
 MODEL = "claude-haiku-5-5"
 MAX_STEPS = 6
@@ -115,9 +119,10 @@ def print_step(event):
         print("Final answer:", json.dumps(event["result"], indent=2))
 
 
-def run_agent(complaint, on_step=print_step):
+def run_agent(complaint, on_step=print_step, client=None):
     """Triage one complaint. Calls on_step() for every tool use and for the final answer.
-    Returns the final answer as a dict."""
+    Pass a client to use a specific API key. Returns the final answer as a dict."""
+    client = client or get_client()
     messages = [{"role": "user", "content": f"Complaint:\n{complaint}"}]
 
     for step in range(1, MAX_STEPS + 1):

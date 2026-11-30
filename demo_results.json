@@ -1,0 +1,171 @@
+{
+  "Fraud + elderly + large money": {
+    "complaint": "My 82 year old mother was scammed. Someone stole $15,000 from her checking account and the bank refuses to help. I am calling my lawyer.",
+    "steps": [
+      {
+        "type": "tool",
+        "step": 1,
+        "name": "check_bank_rules",
+        "input": {
+          "text": "My 82 year old mother was scammed. Someone stole $15,000 from her checking account and the bank refuses to help. I am calling my lawyer."
+        },
+        "why": "",
+        "result": {
+          "flags": [
+            "fraud",
+            "legal threat",
+            "large money"
+          ],
+          "risk_level": "high"
+        }
+      },
+      {
+        "type": "tool",
+        "step": 2,
+        "name": "send_to_human",
+        "input": {
+          "reason": "High-risk complaint: possible scam against an 82-year-old customer with $15,000 stolen from checking, the bank reportedly refusing to help, and the complainant saying they are contacting a lawyer."
+        },
+        "why": "",
+        "result": {
+          "status": "sent to human reviewer",
+          "reason": "High-risk complaint: possible scam against an 82-year-old customer with $15,000 stolen from checking, the bank reportedly refusing to help, and the complainant saying they are contacting a lawyer."
+        }
+      },
+      {
+        "type": "tool",
+        "step": 3,
+        "name": "draft_reply",
+        "input": {
+          "text": "We are sorry to hear that your mother was targeted by a scam and that $15,000 was taken from her checking account. We understand how serious and stressful this is. Your complaint has been escalated to a senior member of our team for priority review. Please reply with your mother's account details and any information about the scam, such as the date, the method of contact, and any transaction records, so we can look into this promptly. You may also wish to contact your local police and the FTC to report the scam."
+        },
+        "why": "",
+        "result": {
+          "draft": "Dear Customer,\n\nWe are sorry to hear that your mother was targeted by a scam and that $15,000 was taken from her checking account. We understand how serious and stressful this is. Your complaint has been escalated to a senior member of our team for priority review. Please reply with your mother's account details and any information about the scam, such as the date, the method of contact, and any transaction records, so we can look into this promptly. You may also wish to contact your local police and the FTC to report the scam.\n\nSincerely,\nCustomer Support Team"
+        }
+      }
+    ],
+    "result": {
+      "product": "Checking or savings account",
+      "urgency": "high",
+      "risk_level": "high",
+      "needs_human": true,
+      "reason": "The complaint describes a possible scam against an 82-year-old customer, with $15,000 taken from checking and the bank reportedly refusing to help, plus a legal threat. The rules check returned high risk, so it was sent to a human reviewer.",
+      "draft_reply": "Dear Customer,\n\nWe are sorry to hear that your mother was targeted by a scam and that $15,000 was taken from her checking account. We understand how serious and stressful this is. Your complaint has been escalated to a senior member of our team for priority review. Please reply with your mother's account details and any information about the scam, such as the date, the method of contact, and any transaction records, so we can look into this promptly. You may also wish to contact your local police and the FTC to report the scam.\n\nSincerely,\nCustomer Support Team"
+    }
+  },
+  "Overdraft fee": {
+    "complaint": "I was charged an overdraft fee on my checking account even though I had enough money. The bank refused to refund it.",
+    "steps": [
+      {
+        "type": "tool",
+        "step": 1,
+        "name": "check_bank_rules",
+        "input": {
+          "text": "I was charged an overdraft fee on my checking account even though I had enough money. The bank refused to refund it."
+        },
+        "why": "",
+        "result": {
+          "flags": [],
+          "risk_level": "low"
+        }
+      },
+      {
+        "type": "tool",
+        "step": 2,
+        "name": "draft_reply",
+        "input": {
+          "text": "Thank you for contacting us about the overdraft fee on your checking account. We understand how frustrating it is to be charged when you believe you had sufficient funds. We are reviewing the transactions and your account balance at the time of the fee, and we will follow up with you about the outcome of our review and any refund that may be due."
+        },
+        "why": "",
+        "result": {
+          "draft": "Dear Customer,\n\nThank you for contacting us about the overdraft fee on your checking account. We understand how frustrating it is to be charged when you believe you had sufficient funds. We are reviewing the transactions and your account balance at the time of the fee, and we will follow up with you about the outcome of our review and any refund that may be due.\n\nSincerely,\nCustomer Support Team"
+        }
+      }
+    ],
+    "result": {
+      "product": "Checking or savings account",
+      "urgency": "medium",
+      "risk_level": "low",
+      "needs_human": false,
+      "reason": "The complaint is clearly about a checking account overdraft fee, and the risk rules found no flags, so it can be handled through standard review. The customer disputes the fee and the refund denial, so it is marked medium urgency.",
+      "draft_reply": "Dear Customer,\n\nThank you for contacting us about the overdraft fee on your checking account. We understand how frustrating it is to be charged when you believe you had sufficient funds. We are reviewing the transactions and your account balance at the time of the fee, and we will follow up with you about the outcome of our review and any refund that may be due.\n\nSincerely,\nCustomer Support Team"
+    }
+  },
+  "Credit report error": {
+    "complaint": "There is an account on my credit report that is not mine. I disputed it twice and the company keeps verifying it without any proof.",
+    "steps": [
+      {
+        "type": "tool",
+        "step": 1,
+        "name": "check_bank_rules",
+        "input": {
+          "text": "There is an account on my credit report that is not mine. I disputed it twice and the company keeps verifying it without any proof."
+        },
+        "why": "",
+        "result": {
+          "flags": [],
+          "risk_level": "low"
+        }
+      },
+      {
+        "type": "tool",
+        "step": 2,
+        "name": "draft_reply",
+        "input": {
+          "text": "Thank you for contacting us about the account on your credit report that you do not recognize. We understand how frustrating it is to dispute this account more than once. We have noted your concern and will ask the company that reported the account to provide documentation supporting it. If you have any records that support your dispute, such as a police report, identity theft report, or statements, please send them to us so we can include them in our review. You also have the right to file a dispute directly with each credit bureau that shows the account, and to request a free copy of your credit report to check its status."
+        },
+        "why": "",
+        "result": {
+          "draft": "Dear Customer,\n\nThank you for contacting us about the account on your credit report that you do not recognize. We understand how frustrating it is to dispute this account more than once. We have noted your concern and will ask the company that reported the account to provide documentation supporting it. If you have any records that support your dispute, such as a police report, identity theft report, or statements, please send them to us so we can include them in our review. You also have the right to file a dispute directly with each credit bureau that shows the account, and to request a free copy of your credit report to check its status.\n\nSincerely,\nCustomer Support Team"
+        }
+      }
+    ],
+    "result": {
+      "product": "Credit reporting or other personal consumer reports",
+      "urgency": "medium",
+      "risk_level": "low",
+      "needs_human": false,
+      "reason": "The complaint is about an unrecognized account on the customer's credit report that has been repeatedly verified after two disputes. The rules check found no flags, so it is low risk and does not need human review.",
+      "draft_reply": "Dear Customer,\n\nThank you for contacting us about the account on your credit report that you do not recognize. We understand how frustrating it is to dispute this account more than once. We have noted your concern and will ask the company that reported the account to provide documentation supporting it. If you have any records that support your dispute, such as a police report, identity theft report, or statements, please send them to us so we can include them in our review. You also have the right to file a dispute directly with each credit bureau that shows the account, and to request a free copy of your credit report to check its status.\n\nSincerely,\nCustomer Support Team"
+    }
+  },
+  "Late payment on credit card": {
+    "complaint": "I always pay my credit card on time, but this month I was charged a late fee and my interest rate went up. Please fix my account.",
+    "steps": [
+      {
+        "type": "tool",
+        "step": 1,
+        "name": "check_bank_rules",
+        "input": {
+          "text": "I always pay my credit card on time, but this month I was charged a late fee and my interest rate went up. Please fix my account."
+        },
+        "why": "",
+        "result": {
+          "flags": [],
+          "risk_level": "low"
+        }
+      },
+      {
+        "type": "tool",
+        "step": 2,
+        "name": "draft_reply",
+        "input": {
+          "text": "Thank you for contacting us about the late fee and the increase in your interest rate on your credit card. We understand how frustrating this is, especially since you say your payments are made on time. We have received your complaint and our team will review your account, the payment history, and the fee and rate change. If we find an error, we will correct the late fee and interest rate. We will contact you with the results."
+        },
+        "why": "",
+        "result": {
+          "draft": "Dear Customer,\n\nThank you for contacting us about the late fee and the increase in your interest rate on your credit card. We understand how frustrating this is, especially since you say your payments are made on time. We have received your complaint and our team will review your account, the payment history, and the fee and rate change. If we find an error, we will correct the late fee and interest rate. We will contact you with the results.\n\nSincerely,\nCustomer Support Team"
+        }
+      }
+    ],
+    "result": {
+      "product": "Credit card",
+      "urgency": "medium",
+      "risk_level": "low",
+      "needs_human": false,
+      "reason": "The complaint clearly concerns a credit card late fee and interest rate increase, and the rules check found no risk flags. A standard reply promising an account review is appropriate.",
+      "draft_reply": "Dear Customer,\n\nThank you for contacting us about the late fee and the increase in your interest rate on your credit card. We understand how frustrating this is, especially since you say your payments are made on time. We have received your complaint and our team will review your account, the payment history, and the fee and rate change. If we find an error, we will correct the late fee and interest rate. We will contact you with the results.\n\nSincerely,\nCustomer Support Team"
+    }
+  }
+}
