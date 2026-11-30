@@ -1,6 +1,11 @@
+import json
+import os
 import sys
+from datetime import date
 from agent import run_agent
 from tools import TEXTS, PRODUCTS
+
+RESULTS_FILE = os.environ.get("EVAL_RESULTS_PATH", "eval_results.json")
 
 RENAME = {
     "Credit card": "Credit card or prepaid card",
@@ -32,3 +37,12 @@ for i in range(total):
 
 print(f"\nScore: {correct}/{total} ({correct / total:.0%})")
 print(f"Sent to human: {sent_to_human}/{total}")
+
+# Only a full run (no number given) is saved, so the "How it works" page shows the real score.
+if len(sys.argv) == 1:
+    with open(RESULTS_FILE, "w") as f:
+        json.dump({
+            "correct": correct, "total": total, "sent_to_human": sent_to_human,
+            "date": date.today().isoformat(),
+        }, f, indent=2)
+    print("Saved", RESULTS_FILE)
