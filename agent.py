@@ -1,15 +1,35 @@
 import json
 from dotenv import load_dotenv
 import anthropic
-from tools import find_similar_complaints, TEXTS, PRODUCTS
+from tools import (
+    find_similar_complaints, check_bank_rules, send_to_human, draft_reply,
+    TEXTS, PRODUCTS,
+)
 
 load_dotenv()
 client = anthropic.Anthropic()
 
 MODEL = "claude-haiku-5-5"
-MAX_STEPS = 5
+MAX_STEPS = 6
 
-# Describe the tool to Claude: its name, what it does, and what input it takes.
+PRODUCT_LIST = sorted(set(PRODUCTS))
+
+# The final answer must match this shape.
+RESULT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "product": {"type": "string", "enum": PRODUCT_LIST},
+        "urgency": {"type": "string", "enum": ["high", "medium", "low"]},
+        "risk_level": {"type": "string", "enum": ["high", "medium", "low"]},
+        "needs_human": {"type": "boolean"},
+        "reason": {"type": "string"},
+        "draft_reply": {"type": "string"},
+    },
+    "required": ["product", "urgency", "risk_level", "needs_human", "reason", "draft_reply"],
+    "additionalProperties": False,
+}
+
+# Describe each tool to Claude: its name, what it does, and what input it takes.
 TOOLS = [
     {
         "name": "find_similar_complaints",
@@ -20,72 +40,140 @@ TOOLS = [
         ),
         "input_schema": {
             "type": "object",
-            "properties": {
-                "text": {"type": "string", "description": "Complaint text to search with."}
-            },
+            "properties": {"text": {"type": "string", "description": "Complaint text to search with."}},
             "required": ["text"],
         },
-    }
+    },
+    {
+        "name": "check_bank_rules",
+        "description": (
+            "Check a complaint against the bank's risk rules (fraud, elderly customer, "
+            "legal threat, large money). Returns the flags found and a risk level."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"text": {"type": "string", "description": "The complaint text."}},
+            "required": ["text"],
+        },
+    },
+    {
+        "name": "send_to_human",
+        "description": "Send the complaint to a human reviewer. Use it for risky complaints.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"reason": {"type": "string", "description": "Why a human must review it."}},
+            "required": ["reason"],
+        },
+    },
+    {
+        "name": "draft_reply",
+        "description": (
+            "Format a reply to the customer. Pass the main message you wrote; "
+            "the tool adds a greeting and sign-off."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"text": {"type": "string", "description": "The main message of the reply."}},
+            "required": ["text"],
+        },
+    },
 ]
 
 # Map tool names to the Python functions that run them.
-TOOL_FUNCTIONS = {"find_similar_complaints": find_similar_complaints}
+TOOL_FUNCTIONS = {
+    "find_similar_complaints": find_similar_complaints,
+    "check_bank_rules": check_bank_rules,
+    "send_to_human": send_to_human,
+    "draft_reply": draft_reply,
+}
+
+INSTRUCTIONS = """You triage bank customer complaints.
+
+Steps:
+1. Before every tool call, write one short sentence saying why you are calling it.
+2. Always call check_bank_rules on the complaint.
+3. Call find_similar_complaints if the product is unclear.
+4. If the complaint is risky (rules say high risk, or you judge it risky), call send_to_human with a reason.
+5. Call draft_reply with a short, polite message for the customer.
+6. Then give the final answer.
+
+Rules for the final answer:
+- needs_human must be true if the risk_level is high, or if you called send_to_human.
+- draft_reply must be the reply text for the customer.
+- reason is one or two sentences explaining your decision."""
 
 
-def run_agent(complaint):
-    """Ask Claude to classify a complaint, letting it use tools. Returns its final text."""
-    messages = [{
-        "role": "user",
-        "content": f"""Classify this bank customer complaint.
-Give the product and the urgency (high, medium, or low), with one sentence of reasoning.
-You can use the find_similar_complaints tool to see how similar complaints were labeled.
+def print_step(event):
+    """Default way to show a step: print it."""
+    if event["type"] == "tool":
+        if event["why"]:
+            print(f"Why: {event['why']}")
+        print(f"Claude chose tool: {event['name']}")
+        print(f"Input: {json.dumps(event['input'])[:150]}")
+        print(f"Result: {json.dumps(event['result'])[:300]}")
+    else:
+        print("Final answer:", json.dumps(event["result"], indent=2))
 
-Complaint:
-{complaint}""",
-    }]
+
+def run_agent(complaint, on_step=print_step):
+    """Triage one complaint. Calls on_step() for every tool use and for the final answer.
+    Returns the final answer as a dict."""
+    messages = [{"role": "user", "content": f"Complaint:\n{complaint}"}]
 
     for step in range(1, MAX_STEPS + 1):
-        print(f"\n--- Step {step} ---")
         response = client.messages.create(
             model=MODEL,
-            max_tokens=1000,
+            max_tokens=2000,
+            system=INSTRUCTIONS,
             tools=TOOLS,
             messages=messages,
+            output_config={"format": {"type": "json_schema", "schema": RESULT_SCHEMA}},
         )
         # Save Claude's reply in the history so it remembers what it asked for.
         messages.append({"role": "assistant", "content": response.content})
 
-        # No tool request means Claude is done.
+        # No tool request means Claude is done: the text is the JSON answer.
         if response.stop_reason != "tool_use":
-            answer = "".join(b.text for b in response.content if b.type == "text")
-            print("Final answer:", answer)
-            return answer
+            text = next(b.text for b in response.content if b.type == "text")
+            result = json.loads(text)
+            on_step({"type": "final", "result": result})
+            return result
+
+        # Whatever text Claude wrote before the tool call is its "why".
+        why = " ".join(b.text for b in response.content if b.type == "text").strip()
 
         # Run every tool Claude asked for and collect the results.
-        results = []
+        tool_results = []
         for block in response.content:
             if block.type != "tool_use":
                 continue
-            print(f"Claude chose tool: {block.name}")
-            print(f"Input: {block.input['text'][:100]}...")
             output = TOOL_FUNCTIONS[block.name](**block.input)
-            for r in output:
-                print(f"  -> {r['product']} ({r['shared_words']} shared words)")
-            results.append({
+            on_step({
+                "type": "tool", "step": step, "name": block.name,
+                "input": block.input, "why": why, "result": output,
+            })
+            tool_results.append({
                 "type": "tool_result",
                 "tool_use_id": block.id,
                 "content": json.dumps(output),
             })
 
         # Send the tool results back to Claude for the next step.
-        messages.append({"role": "user", "content": results})
+        messages.append({"role": "user", "content": tool_results})
 
-    print(f"\nStopped: no final answer after {MAX_STEPS} steps.")
-    return None
+    # Safe fallback: if the agent never finished, a human should look at it.
+    result = {
+        "product": PRODUCT_LIST[0], "urgency": "high", "risk_level": "high",
+        "needs_human": True,
+        "reason": f"Agent did not finish within {MAX_STEPS} steps.",
+        "draft_reply": "",
+    }
+    on_step({"type": "final", "result": result})
+    return result
 
 
 if __name__ == "__main__":
     i = 5
     print("COMPLAINT:", TEXTS[i][:300])
-    print("TRUE PRODUCT:", PRODUCTS[i])
+    print("TRUE PRODUCT:", PRODUCTS[i], "\n")
     run_agent(TEXTS[i])
