@@ -1,47 +1,55 @@
+import os
 import re
+import numpy as np
 from datasets import load_dataset
 
 ds = load_dataset("aciborowska/customers-complaints", split="train")
-
-# Common words that appear in almost every complaint, so they don't help matching.
-STOP_WORDS = {
-    "the", "and", "that", "this", "with", "have", "they", "for", "was", "were",
-    "from", "not", "but", "are", "had", "has", "been", "their", "them", "you",
-    "your", "she", "her", "his", "him", "would", "could", "about", "which",
-    "when", "what", "there", "then", "than", "also", "into", "out", "all",
-}
-
-
-def to_words(text):
-    """Turn text into a set of lowercase words, without short or common words."""
-    words = re.findall(r"[a-z]+", text.lower())
-    # Skip short words, common words, and "xxxx" (the dataset hides private info as XXXX).
-    return {w for w in words if len(w) > 2 and w not in STOP_WORDS and set(w) != {"x"}}
-
-
-# Build the word set for every complaint once, so each search is fast.
 TEXTS = ds["Consumer_complaint_narrative"]
 PRODUCTS = ds["Product"]
-WORD_SETS = [to_words(t) for t in TEXTS]
+
+# Embeddings: each complaint becomes a list of numbers. Similar meaning = similar numbers.
+MODEL_NAME = "BAAI/bge-small-en-v1.5"
+EMBEDDINGS_FILE = os.path.join(os.path.dirname(__file__), "embeddings.npz")
+EMBED_CHARS = 1000  # only the first 1000 characters of each complaint are embedded
+
+_cache = {}  # the model and the saved vectors are loaded once, on first search
+
+
+def embed(texts):
+    """Turn a list of texts into normalized vectors (shape: number of texts x 384)."""
+    if "model" not in _cache:
+        from fastembed import TextEmbedding  # imported here so the app starts fast
+        _cache["model"] = TextEmbedding(MODEL_NAME)
+    vectors = np.array(list(_cache["model"].embed([t[:EMBED_CHARS] for t in texts])), dtype=np.float32)
+    return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+
+
+def _saved_index():
+    """Load the precomputed vectors (made by build_embeddings.py)."""
+    if "vectors" not in _cache:
+        data = np.load(EMBEDDINGS_FILE)
+        _cache["vectors"] = data["vectors"].astype(np.float32)
+        _cache["indices"] = data["indices"]
+    return _cache["vectors"], _cache["indices"]
 
 
 def find_similar_complaints(text):
-    """Return the 3 complaints that share the most words with `text`."""
-    query = to_words(text)
-    scores = []
-    for i, words in enumerate(WORD_SETS):
-        if TEXTS[i] == text:
-            continue  # skip the exact same complaint
-        scores.append((len(query & words), i))
-    scores.sort(reverse=True)
+    """Return the 3 saved complaints whose meaning is closest to `text`."""
+    vectors, indices = _saved_index()
+    scores = vectors @ embed([text])[0]  # cosine similarity, because all vectors are normalized
 
     results = []
-    for score, i in scores[:3]:
+    for pos in np.argsort(scores)[::-1]:
+        i = int(indices[pos])
+        if TEXTS[i] == text:
+            continue  # skip the exact same complaint
         results.append({
             "product": PRODUCTS[i],
             "text": TEXTS[i][:200],
-            "shared_words": score,
+            "similarity": round(float(scores[pos]), 3),
         })
+        if len(results) == 3:
+            break
     return results
 
 
@@ -83,10 +91,10 @@ def draft_reply(text):
 
 
 if __name__ == "__main__":
-    complaint = TEXTS[0]
-    print("QUERY:", PRODUCTS[0], "|", complaint[:200], "\n")
-    for r in find_similar_complaints(complaint):
-        print(f"[{r['shared_words']} shared words] {r['product']}")
+    q = "I was charged an overdraft fee on my checking account even though I had enough money."
+    print("QUERY:", q, "\n")
+    for r in find_similar_complaints(q):
+        print(f"[similarity {r['similarity']}] {r['product']}")
         print("   ", r["text"], "\n")
 
     print("RULES, fraud + large money:",
